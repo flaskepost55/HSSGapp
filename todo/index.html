@@ -10,7 +10,8 @@
 *{box-sizing:border-box}
 body{margin:0;font-family:system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--fg);padding:24px 16px}
 main{max-width:520px;margin:0 auto}
-h1{font-size:1.5rem;margin:0 0 4px}
+.head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:4px}
+h1{font-size:1.5rem;margin:0;flex:1;min-width:0;overflow-wrap:anywhere;border-radius:4px}
 .week{color:var(--muted);margin-bottom:16px}
 .progress{height:8px;background:var(--line);border-radius:4px;overflow:hidden;margin-bottom:16px}
 .progress div{height:100%;background:var(--accent);width:0;transition:width .2s}
@@ -18,12 +19,17 @@ form{display:flex;gap:8px;margin-bottom:16px}
 input[type=text],input[type=password]{flex:1;min-width:0;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--fg);font:inherit}
 button{padding:10px 14px;border:0;border-radius:8px;background:var(--accent);color:#fff;font:inherit;cursor:pointer}
 button:disabled{opacity:.5;cursor:default}
+.ghost{background:none;color:var(--accent);border:1px solid var(--accent);padding:6px 12px;font-size:.9rem;white-space:nowrap}
+.ghost.on{background:var(--accent);color:#fff}
 ul{list-style:none;padding:0;margin:0}
 li{display:flex;align-items:center;gap:12px;background:var(--card);border-radius:10px;padding:12px 14px;margin-bottom:8px}
-li label{flex:1;cursor:pointer}
-li.done label{text-decoration:line-through;color:var(--muted)}
-input[type=checkbox]{width:20px;height:20px;accent-color:var(--accent);cursor:pointer}
+.text{flex:1;min-width:0;overflow-wrap:anywhere;cursor:pointer;border-radius:4px;padding:2px 4px;margin:-2px -4px}
+li.done .text{text-decoration:line-through;color:var(--muted)}
+input[type=checkbox]{width:20px;height:20px;accent-color:var(--accent);cursor:pointer;flex:none}
 .del{background:none;color:var(--muted);padding:4px 8px;font-size:1rem}
+.editing h1{outline:2px dashed var(--accent);outline-offset:4px;cursor:text}
+.editing .text{outline:1px dashed var(--line);outline-offset:2px;cursor:text}
+.text[contenteditable="true"]{outline:2px solid var(--accent);background:transparent}
 .empty,.notice{color:var(--muted);text-align:center;padding:24px 0}
 .notice.err{color:var(--bad)}
 details{background:var(--card);border-radius:10px;padding:12px 14px;margin-top:24px;color:var(--muted)}
@@ -33,7 +39,10 @@ details form{margin:8px 0 0}
 </head>
 <body>
 <main>
-<h1>Vores ugentlige opgaver</h1>
+<div class="head">
+  <h1 id="title"></h1>
+  <button type="button" class="ghost" id="editBtn">Redigér</button>
+</div>
 <div class="week" id="week"></div>
 <div class="progress"><div id="bar"></div></div>
 <form id="addForm">
@@ -55,6 +64,8 @@ details form{margin:8px 0 0}
 </main>
 
 <script type="module">
+import { parse, serialize, isoWeek, DEFAULT_TITLE } from "./format.js";
+
 const OWNER = "flaskepost55";
 const REPO = "HSSG4-data";
 const FILE = "opgaver.md";
@@ -63,64 +74,15 @@ const TOKEN_KEY = "todo_github_token";
 
 const $ = id => document.getElementById(id);
 
-function isoWeek(d) {
-  const t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
-  const day = t.getUTCDay() || 7;
-  t.setUTCDate(t.getUTCDate() + 4 - day);
-  const y0 = new Date(Date.UTC(t.getUTCFullYear(), 0, 1));
-  const w = Math.ceil(((t - y0) / 86400000 + 1) / 7);
-  return t.getUTCFullYear() + "-W" + String(w).padStart(2, "0");
-}
-
 const week = isoWeek(new Date());
 $("week").textContent = "Uge " + week.slice(6) + " (" + week + ")";
 
-// ---------- State ----------
-// File format (opgaver.md):
-//   # Ugentlige opgaver
-//   ## 2026-W51
-//   - [ ] Gør rent i køkkenet
-//   - [x] Købe ind
-let preamble = "# Ugentlige opgaver";
-let sections = [];   // [{ week, items: [{ text, done }] }]
+// Hele indholdet af opgaver.md. Formatet er i format.js.
+const state = { title: DEFAULT_TITLE, sections: [] };
 let sha = null;
 let busy = false;
-
-function parse(text) {
-  const lines = text.replace(/\r/g, "").split("\n");
-  const out = [];
-  let cur = null;
-  const pre = [];
-  for (const line of lines) {
-    const h = line.match(/^##\s+(\d{4}-W\d{2})\s*$/);
-    if (h) { cur = { week: h[1], items: [] }; out.push(cur); continue; }
-    const m = line.match(/^- \[( |x|X)\] (.*)$/);
-    if (m && cur) { cur.items.push({ text: m[2].trim(), done: m[1] !== " " }); continue; }
-    if (!cur && line.trim() && !line.startsWith("# ")) pre.push(line);
-  }
-  return { sections: out, extra: pre.join("\n") };
-}
-
-function serialize() {
-  const parts = [preamble, ""];
-  for (const s of [...sections].sort((a, b) => a.week.localeCompare(b.week))) {
-    parts.push("## " + s.week);
-    for (const it of s.items) parts.push("- [" + (it.done ? "x" : " ") + "] " + it.text);
-    parts.push("");
-  }
-  return parts.join("\n");
-}
-
-function currentSection() {
-  let s = sections.find(x => x.week === week);
-  if (!s) {
-    // Ny uge: kopiér opgaverne fra den seneste uge, men ikke afkrydsningerne
-    const last = [...sections].sort((a, b) => a.week.localeCompare(b.week)).pop();
-    s = { week, items: last ? last.items.map(i => ({ text: i.text, done: false })) : [] };
-    sections.push(s);
-  }
-  return s;
-}
+let lastSeen = null;
+let editMode = false;
 
 // ---------- GitHub API ----------
 function token() { return localStorage.getItem(TOKEN_KEY) || ""; }
@@ -139,7 +101,7 @@ function b64encode(str) {
 }
 
 async function gh(url, opts = {}) {
-  const res = await fetch(url, {
+  return fetch(url, {
     cache: "no-store",
     ...opts,
     headers: {
@@ -149,22 +111,21 @@ async function gh(url, opts = {}) {
       ...(opts.headers || {})
     }
   });
-  return res;
 }
 
 async function loadFile() {
   const res = await gh(API);
-  if (res.status === 404) { sha = null; sections = []; preamble = "# Ugentlige opgaver"; return; }
+  if (res.status === 404) { sha = null; state.title = DEFAULT_TITLE; state.sections = []; return; }
   if (!res.ok) throw new Error("Hentning fejlede (" + res.status + ")");
   const j = await res.json();
   sha = j.sha;
-  const parsed = parse(b64decode(j.content || ""));
-  sections = parsed.sections;
-  preamble = "# Ugentlige opgaver";
+  const p = parse(b64decode(j.content || ""));
+  state.title = p.title;
+  state.sections = p.sections;
 }
 
 async function saveFile(message) {
-  const body = { message, content: b64encode(serialize()), ...(sha ? { sha } : {}) };
+  const body = { message, content: b64encode(serialize(state)), ...(sha ? { sha } : {}) };
   const res = await gh(API, { method: "PUT", body: JSON.stringify(body), headers: { "Content-Type": "application/json" } });
   if (res.status === 409 || res.status === 422) return false; // konflikt: nogen har gemt samtidig
   if (!res.ok) throw new Error("Gemning fejlede (" + res.status + ")");
@@ -173,31 +134,45 @@ async function saveFile(message) {
   return true;
 }
 
-// Læs frisk, lav ændringen, gem. Prøver igen ved konflikt.
-async function change(message, fn) {
-  if (!token()) { showNotice("Indsæt dit token under \"Forbindelse til data\" først.", true); $("setup").open = true; return; }
-  if (busy) return;
+function currentSection() {
+  let s = state.sections.find(x => x.week === week);
+  if (!s) {
+    // Ny uge: kopiér opgaverne fra den seneste uge, men ikke afkrydsningerne
+    const last = [...state.sections].sort((a, b) => a.week.localeCompare(b.week)).pop();
+    s = { week, items: last ? last.items.map(i => ({ text: i.text, done: false })) : [] };
+    state.sections.push(s);
+  }
+  return s;
+}
+
+// Læs frisk, lav ændringen, gem. Prøver igen ved konflikt. Returnerer true ved succes.
+async function changeFile(message, fn) {
+  if (!token()) { showNotice("Indsæt dit token under \"Forbindelse til data\" først.", true); $("setup").open = true; return false; }
+  if (busy) { showNotice("Vent et øjeblik, der gemmes stadig.", true); return false; }
   busy = true;
   setBusy(true);
+  let ok = false;
   try {
     for (let attempt = 0; attempt < 3; attempt++) {
       await loadFile();
-      fn(currentSection());
-      if (await saveFile(message)) { render(); showNotice(""); return; }
+      fn();
+      if (await saveFile(message)) { ok = true; showNotice(""); break; }
     }
-    showNotice("Kunne ikke gemme, fordi filen blev ændret samtidig. Prøv igen.", true);
+    if (!ok) showNotice("Kunne ikke gemme, fordi filen blev ændret samtidig. Prøv igen.", true);
   } catch (e) {
     showNotice(e.message + ". Tjek at tokenet er gyldigt og har adgang til HSSG4-data.", true);
   } finally {
     busy = false;
     setBusy(false);
+    render();
     await refresh();
   }
+  return ok;
 }
 
-function setBusy(b) {
-  for (const id of ["addBtn"]) $(id).disabled = b;
-}
+const change = (message, fn) => changeFile(message, () => fn(currentSection()));
+
+function setBusy(b) { $("addBtn").disabled = b; }
 
 // ---------- UI ----------
 function showNotice(msg, err = false) {
@@ -206,10 +181,49 @@ function showNotice(msg, err = false) {
   n.className = "notice" + (err ? " err" : "");
 }
 
+function caretToEnd(el) {
+  const r = document.createRange();
+  r.selectNodeContents(el);
+  r.collapse(false);
+  const s = getSelection();
+  s.removeAllRanges();
+  s.addRange(r);
+}
+
+// Redigér én opgavetekst. Enter gemmer, Esc annullerer, klik udenfor gemmer.
+function startEdit(el, idx) {
+  if (el.isContentEditable) return;
+  const orig = el.textContent;
+  let cancelled = false;
+  el.contentEditable = "true";
+  el.focus();
+  caretToEnd(el);
+  el.onkeydown = e => {
+    if (e.key === "Enter") { e.preventDefault(); el.blur(); }
+    else if (e.key === "Escape") { cancelled = true; el.blur(); }
+  };
+  el.onblur = () => {
+    el.onblur = null;
+    el.onkeydown = null;
+    el.contentEditable = "false";
+    const nt = el.textContent.replace(/\s+/g, " ").trim();
+    if (cancelled || !nt || nt === orig) { el.textContent = orig; return; }
+    change("Ret opgave", sec => { if (sec.items[idx]) sec.items[idx].text = nt; });
+  };
+}
+
 function render() {
+  document.title = state.title;
+  const h = $("title");
+  if (document.activeElement !== h) h.textContent = state.title;
+  h.contentEditable = editMode ? "true" : "false";
+  document.body.classList.toggle("editing", editMode);
+  $("editBtn").textContent = editMode ? "Færdig" : "Redigér";
+  $("editBtn").classList.toggle("on", editMode);
+
   const list = $("list");
   list.replaceChildren();
-  const s = sections.find(x => x.week === week);
+  const s = state.sections.find(x => x.week === week);
   const items = s ? s.items : [];
   const doneCount = items.filter(i => i.done).length;
   items.forEach((it, idx) => {
@@ -218,11 +232,11 @@ function render() {
     const cb = document.createElement("input");
     cb.type = "checkbox";
     cb.checked = it.done;
-    cb.id = "cb-" + idx;
     cb.onchange = () => change("Opdater opgaver", sec => { const x = sec.items[idx]; if (x) x.done = cb.checked; });
-    const label = document.createElement("label");
-    label.htmlFor = cb.id;
-    label.textContent = it.text;
+    const txt = document.createElement("span");
+    txt.className = "text";
+    txt.textContent = it.text;
+    txt.onclick = () => { if (editMode) startEdit(txt, idx); else cb.click(); };
     const del = document.createElement("button");
     del.type = "button";
     del.className = "del";
@@ -232,7 +246,7 @@ function render() {
       if (del.dataset.armed) change("Slet opgave", sec => { sec.items = sec.items.filter((_, i) => i !== idx); });
       else { del.dataset.armed = "1"; del.textContent = "Slet?"; }
     };
-    li.append(cb, label, del);
+    li.append(cb, txt, del);
     list.append(li);
   });
   if (!items.length) {
@@ -244,29 +258,49 @@ function render() {
   $("bar").style.width = (items.length ? (doneCount / items.length) * 100 : 0) + "%";
 }
 
-// Henter den aktuelle fil og tegner kun listen igen, hvis indholdet er ændret.
-// Så ser I ændringer fra den anden enhed uden at genindlæse siden.
-let lastSeen = null;
+// Henter filen og tegner kun igen, hvis indholdet er ændret.
+// Pauser mens nogen retter tekst, så redigeringen ikke forsvinder.
+let lastSeenKey = null;
 async function refresh(force = false) {
   if (busy) return;
+  if (document.activeElement && document.activeElement.isContentEditable) return;
   if (!token()) { $("list").replaceChildren(); showNotice("Indsæt dit token under \"Forbindelse til data\" for at se opgaverne."); return; }
   try {
-    const before = lastSeen;
     await loadFile();
-    const now = JSON.stringify(sections);
-    lastSeen = now;
-    if (force || now !== before) render();
-    if (!busy) showNotice("");
+    const now = JSON.stringify(state);
+    if (force || now !== lastSeenKey) { lastSeenKey = now; render(); }
+    if ($("notice").classList.contains("err")) showNotice("");
   } catch (e) {
     showNotice(e.message, true);
   }
 }
 
-$("addForm").onsubmit = e => {
+$("editBtn").onclick = () => {
+  editMode = !editMode;
+  showNotice(editMode ? "Redigering er slået til. Klik på titlen eller en opgave for at rette den. Enter gemmer, Esc annullerer." : "");
+  render();
+};
+
+// Titlen redigeres direkte, når redigeringstilstand er slået til.
+const titleEl = $("title");
+titleEl.onkeydown = e => {
+  if (!editMode) return;
+  if (e.key === "Enter") { e.preventDefault(); titleEl.blur(); }
+  else if (e.key === "Escape") { titleEl.textContent = state.title; titleEl.blur(); }
+};
+titleEl.onblur = () => {
+  if (!editMode) return;
+  const nt = titleEl.textContent.replace(/\s+/g, " ").trim();
+  if (!nt || nt === state.title) { titleEl.textContent = state.title; return; }
+  changeFile("Ret titel", () => { state.title = nt; });
+};
+
+$("addForm").onsubmit = async e => {
   e.preventDefault();
   const text = $("newTask").value.trim();
   if (!text) return;
-  change("Tilføj opgave", sec => { sec.items.push({ text, done: false }); }).then(() => { $("newTask").value = ""; });
+  const ok = await change("Tilføj opgave", sec => { sec.items.push({ text, done: false }); });
+  if (ok) $("newTask").value = "";
 };
 
 $("tokenForm").onsubmit = e => {
