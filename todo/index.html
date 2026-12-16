@@ -3,28 +3,38 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Vores ugentlige opgaver</title>
+<title>HSSG-HUB</title>
 <style>
 :root{color-scheme:light dark;--bg:#faf8f5;--fg:#222;--muted:#888;--card:#fff;--accent:#e0708a;--line:#e8e4df;--bad:#b00020}
 @media (prefers-color-scheme:dark){:root{--bg:#1b1b1f;--fg:#eee;--muted:#999;--card:#26262c;--accent:#f08aa3;--line:#3a3a42;--bad:#ff8a9a}}
 *{box-sizing:border-box}
+[hidden]{display:none!important}
 body{margin:0;font-family:system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--fg);padding:24px 16px}
 main{max-width:520px;margin:0 auto}
-.head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:4px}
+.head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:12px}
 h1{font-size:1.5rem;margin:0;flex:1;min-width:0;overflow-wrap:anywhere;border-radius:4px}
-.week{color:var(--muted);margin-bottom:16px}
+.hcol{display:flex;flex-direction:column;align-items:flex-end;gap:6px;flex:none}
+.ghost{background:none;color:var(--accent);border:1px solid var(--accent);padding:6px 12px;font-size:.9rem;white-space:nowrap}
+.ghost.on{background:var(--accent);color:#fff}
+.nav{background:none;color:var(--accent);border:1px solid var(--accent);padding:2px 10px;font-size:1rem}
+.nav.today{font-size:.85rem;min-width:96px}
+.tabs{display:flex;gap:8px;margin-bottom:16px}
+.tab{flex:1;background:var(--card);color:var(--fg);border:1px solid var(--line)}
+.tab.on{background:var(--accent);color:#fff;border-color:var(--accent)}
+.week{color:var(--muted);margin-bottom:16px;display:flex;align-items:center;gap:8px}
+.wlabel{flex:1;text-align:center}
 .progress{height:8px;background:var(--line);border-radius:4px;overflow:hidden;margin-bottom:16px}
 .progress div{height:100%;background:var(--accent);width:0;transition:width .2s}
-form{display:flex;gap:8px;margin-bottom:16px}
+form{display:flex;gap:8px;margin-bottom:16px;flex-wrap:wrap}
 input[type=text],input[type=password]{flex:1;min-width:0;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--fg);font:inherit}
 button{padding:10px 14px;border:0;border-radius:8px;background:var(--accent);color:#fff;font:inherit;cursor:pointer}
 button:disabled{opacity:.5;cursor:default}
-.ghost{background:none;color:var(--accent);border:1px solid var(--accent);padding:6px 12px;font-size:.9rem;white-space:nowrap}
-.ghost.on{background:var(--accent);color:#fff}
+.rec{display:flex;align-items:center;gap:4px;font-size:.85rem;color:var(--muted);white-space:nowrap}
 ul{list-style:none;padding:0;margin:0}
 li{display:flex;align-items:center;gap:12px;background:var(--card);border-radius:10px;padding:12px 14px;margin-bottom:8px}
 .text{flex:1;min-width:0;overflow-wrap:anywhere;cursor:pointer;border-radius:4px;padding:2px 4px;margin:-2px -4px}
 li.done .text{text-decoration:line-through;color:var(--muted)}
+.rectag{font-size:.75rem;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:1px 8px;white-space:nowrap}
 input[type=checkbox]{width:20px;height:20px;accent-color:var(--accent);cursor:pointer;flex:none}
 .del{background:none;color:var(--muted);padding:4px 8px;font-size:1rem}
 .editing h1{outline:2px dashed var(--accent);outline-offset:4px;cursor:text}
@@ -41,15 +51,37 @@ details form{margin:8px 0 0}
 <main>
 <div class="head">
   <h1 id="title"></h1>
-  <button type="button" class="ghost" id="editBtn">Redigér</button>
+  <div class="hcol">
+    <button type="button" class="ghost" id="editBtn">Redigér</button>
+    <div id="todaySlot"></div>
+  </div>
 </div>
-<div class="week" id="week"></div>
-<div class="progress"><div id="bar"></div></div>
-<form id="addForm">
-  <input type="text" id="newTask" placeholder="Ny opgave, fx Gør rent i køkkenet" maxlength="120" autocomplete="off">
-  <button type="submit" id="addBtn">Tilføj</button>
-</form>
-<ul id="list"></ul>
+
+<nav class="tabs">
+  <button type="button" class="tab on" data-tab="tasks">Ugentlige opgaver</button>
+  <button type="button" class="tab" data-tab="shop">Indkøb</button>
+</nav>
+
+<section id="tabTasks">
+  <div class="week" id="week"></div>
+  <div class="progress"><div id="bar"></div></div>
+  <form id="addForm">
+    <input type="text" id="newTask" placeholder="Ny opgave, fx Gør rent i køkkenet" maxlength="120" autocomplete="off">
+    <label class="rec"><input type="checkbox" id="newRec"> Hver uge</label>
+    <button type="submit" id="addBtn">Tilføj</button>
+  </form>
+  <ul id="list"></ul>
+</section>
+
+<section id="tabShop" hidden>
+  <form id="shopForm">
+    <input type="text" id="shopInput" placeholder="Tilføj vare, fx Mælk" maxlength="80" autocomplete="off">
+    <button type="submit" id="shopBtn">Tilføj</button>
+  </form>
+  <ul id="shopList"></ul>
+  <div class="empty" id="shopEmpty">Listen er tom.</div>
+</section>
+
 <div class="notice" id="notice"></div>
 
 <details id="setup">
@@ -74,15 +106,16 @@ const TOKEN_KEY = "todo_github_token";
 
 const $ = id => document.getElementById(id);
 
-const week = isoWeek(new Date());
-$("week").textContent = "Uge " + week.slice(6) + " (" + week + ")";
+// Den aktuelle uge og den uge, der vises. Ændres med pilene.
+const thisWeek = isoWeek(new Date());
+let week = thisWeek;
 
 // Hele indholdet af opgaver.md. Formatet er i format.js.
-const state = { title: DEFAULT_TITLE, sections: [] };
+const state = { title: DEFAULT_TITLE, sections: [], shop: [] };
 let sha = null;
 let busy = false;
-let lastSeen = null;
 let editMode = false;
+let lastSeenKey = null;
 
 // ---------- GitHub API ----------
 function token() { return localStorage.getItem(TOKEN_KEY) || ""; }
@@ -115,13 +148,14 @@ async function gh(url, opts = {}) {
 
 async function loadFile() {
   const res = await gh(API);
-  if (res.status === 404) { sha = null; state.title = DEFAULT_TITLE; state.sections = []; return; }
+  if (res.status === 404) { sha = null; state.title = DEFAULT_TITLE; state.sections = []; state.shop = []; return; }
   if (!res.ok) throw new Error("Hentning fejlede (" + res.status + ")");
   const j = await res.json();
   sha = j.sha;
   const p = parse(b64decode(j.content || ""));
   state.title = p.title;
   state.sections = p.sections;
+  state.shop = p.shop;
 }
 
 async function saveFile(message) {
@@ -134,17 +168,62 @@ async function saveFile(message) {
   return true;
 }
 
+// ---------- Uger ----------
+function mondayOf(wk) {
+  const [y, w] = wk.split("-W").map(Number);
+  const j4 = new Date(Date.UTC(y, 0, 4));
+  const m1 = new Date(j4);
+  m1.setUTCDate(j4.getUTCDate() - ((j4.getUTCDay() || 7) - 1));
+  m1.setUTCDate(m1.getUTCDate() + (w - 1) * 7);
+  return m1;
+}
+
+function shiftWeek(n) {
+  const m = mondayOf(week);
+  m.setUTCDate(m.getUTCDate() + n * 7);
+  week = isoWeek(new Date(m.getUTCFullYear(), m.getUTCMonth(), m.getUTCDate()));
+  updateWeekLabel();
+  render();
+}
+
+function updateWeekLabel() {
+  const el = $("week");
+  el.replaceChildren();
+  const btn = (txt, title, fn) => { const b = document.createElement("button"); b.type = "button"; b.className = "nav"; b.textContent = txt; b.title = title; b.onclick = fn; return b; };
+  const diff = Math.round((mondayOf(week) - mondayOf(thisWeek)) / (7 * 86400000));
+  const rel = diff === 0 ? "denne uge" : diff === 1 ? "næste uge" : diff === -1 ? "forrige uge" : diff > 0 ? diff + " uger efter" : (-diff) + " uger før";
+  const lab = document.createElement("span");
+  lab.className = "wlabel";
+  lab.textContent = "Uge " + week.slice(6) + " - " + week.slice(0, 4) + " · " + rel;
+  el.append(btn("‹", "Forrige uge", () => shiftWeek(-1)), lab, btn("›", "Næste uge", () => shiftWeek(1)));
+  const today = btn("Denne uge", "Til denne uge", () => { week = thisWeek; updateWeekLabel(); render(); });
+  today.classList.add("today");
+  today.style.visibility = week === thisWeek ? "hidden" : "visible";
+  $("todaySlot").replaceChildren(today);
+}
+
+// Faste opgaver vises i uger uden egen sektion, så de hænger på alle uger.
+function projectedItems() {
+  const last = [...state.sections].sort((a, b) => a.week.localeCompare(b.week)).pop();
+  return last ? last.items.filter(i => i.rec).map(i => ({ text: i.text, done: false, rec: true })) : [];
+}
+
+function viewItem(idx) {
+  const s = state.sections.find(x => x.week === week);
+  return s ? s.items[idx] : projectedItems()[idx];
+}
+
 function currentSection() {
   let s = state.sections.find(x => x.week === week);
   if (!s) {
-    // Ny uge: kopiér opgaverne fra den seneste uge, men ikke afkrydsningerne
-    const last = [...state.sections].sort((a, b) => a.week.localeCompare(b.week)).pop();
-    s = { week, items: last ? last.items.map(i => ({ text: i.text, done: false })) : [] };
+    // Ny uge: kopiér kun de faste opgaver, uden afkrydsninger
+    s = { week, items: projectedItems() };
     state.sections.push(s);
   }
   return s;
 }
 
+// ---------- Ændringer ----------
 // Læs frisk, lav ændringen, gem. Prøver igen ved konflikt. Returnerer true ved succes.
 async function changeFile(message, fn) {
   if (!token()) { showNotice("Indsæt dit token under \"Forbindelse til data\" først.", true); $("setup").open = true; return false; }
@@ -172,7 +251,7 @@ async function changeFile(message, fn) {
 
 const change = (message, fn) => changeFile(message, () => fn(currentSection()));
 
-function setBusy(b) { $("addBtn").disabled = b; }
+function setBusy(b) { $("addBtn").disabled = b; $("shopBtn").disabled = b; }
 
 // ---------- UI ----------
 function showNotice(msg, err = false) {
@@ -208,23 +287,17 @@ function startEdit(el, idx) {
     el.contentEditable = "false";
     const nt = el.textContent.replace(/\s+/g, " ").trim();
     if (cancelled || !nt || nt === orig) { el.textContent = orig; return; }
-    change("Ret opgave", sec => { if (sec.items[idx]) sec.items[idx].text = nt; });
+    const it0 = viewItem(idx);
+    if (it0 && it0.rec) changeFile("Ret opgave", () => { for (const s of state.sections) if (s.week >= thisWeek) for (const x of s.items) if (x.rec && x.text === orig) x.text = nt; });
+    else change("Ret opgave", sec => { if (sec.items[idx]) sec.items[idx].text = nt; });
   };
 }
 
-function render() {
-  document.title = state.title;
-  const h = $("title");
-  if (document.activeElement !== h) h.textContent = state.title;
-  h.contentEditable = editMode ? "true" : "false";
-  document.body.classList.toggle("editing", editMode);
-  $("editBtn").textContent = editMode ? "Færdig" : "Redigér";
-  $("editBtn").classList.toggle("on", editMode);
-
+function renderTasks() {
   const list = $("list");
   list.replaceChildren();
   const s = state.sections.find(x => x.week === week);
-  const items = s ? s.items : [];
+  const items = s ? s.items : projectedItems();
   const doneCount = items.filter(i => i.done).length;
   items.forEach((it, idx) => {
     const li = document.createElement("li");
@@ -243,10 +316,21 @@ function render() {
     del.title = "Slet opgave";
     del.textContent = "×";
     del.onclick = () => {
-      if (del.dataset.armed) change("Slet opgave", sec => { sec.items = sec.items.filter((_, i) => i !== idx); });
+      if (del.dataset.armed) {
+        const it1 = viewItem(idx);
+        if (it1 && it1.rec) changeFile("Slet opgave", () => { for (const s of state.sections) if (s.week >= thisWeek) s.items = s.items.filter(x => !(x.rec && x.text === it1.text)); });
+        else change("Slet opgave", sec => { sec.items = sec.items.filter((_, i) => i !== idx); });
+      }
       else { del.dataset.armed = "1"; del.textContent = "Slet?"; }
     };
-    li.append(cb, txt, del);
+    if (it.rec) {
+      const tag = document.createElement("span");
+      tag.className = "rectag";
+      tag.textContent = "hver uge";
+      li.append(cb, txt, tag, del);
+    } else {
+      li.append(cb, txt, del);
+    }
     list.append(li);
   });
   if (!items.length) {
@@ -258,13 +342,57 @@ function render() {
   $("bar").style.width = (items.length ? (doneCount / items.length) * 100 : 0) + "%";
 }
 
+function renderShop() {
+  const list = $("shopList");
+  list.replaceChildren();
+  state.shop.forEach((it, idx) => {
+    const li = document.createElement("li");
+    if (it.done) li.className = "done";
+    const cb = document.createElement("input");
+    cb.type = "checkbox";
+    cb.checked = it.done;
+    cb.onchange = () => changeFile("Opdater indkøb", () => { if (state.shop[idx]) state.shop[idx].done = cb.checked; });
+    const txt = document.createElement("span");
+    txt.className = "text";
+    txt.textContent = it.text;
+    txt.onclick = () => cb.click();
+    const del = document.createElement("button");
+    del.type = "button";
+    del.className = "del";
+    del.title = "Fjern";
+    del.textContent = "×";
+    del.onclick = () => changeFile("Fjern vare", () => { state.shop = state.shop.filter((_, i) => i !== idx); });
+    li.append(cb, txt, del);
+    list.append(li);
+  });
+  $("shopEmpty").hidden = state.shop.length > 0;
+}
+
+function render() {
+  document.title = state.title;
+  const h = $("title");
+  if (document.activeElement !== h) h.textContent = state.title;
+  h.contentEditable = editMode ? "true" : "false";
+  document.body.classList.toggle("editing", editMode);
+  $("editBtn").textContent = editMode ? "Færdig" : "Redigér";
+  $("editBtn").classList.toggle("on", editMode);
+  renderTasks();
+  renderShop();
+}
+
+function setTab(name) {
+  document.querySelectorAll(".tab").forEach(b => b.classList.toggle("on", b.dataset.tab === name));
+  $("tabTasks").hidden = name !== "tasks";
+  $("tabShop").hidden = name !== "shop";
+  showNotice("");
+}
+
 // Henter filen og tegner kun igen, hvis indholdet er ændret.
 // Pauser mens nogen retter tekst, så redigeringen ikke forsvinder.
-let lastSeenKey = null;
 async function refresh(force = false) {
   if (busy) return;
   if (document.activeElement && document.activeElement.isContentEditable) return;
-  if (!token()) { $("list").replaceChildren(); showNotice("Indsæt dit token under \"Forbindelse til data\" for at se opgaverne."); return; }
+  if (!token()) { $("list").replaceChildren(); $("shopList").replaceChildren(); showNotice("Indsæt dit token under \"Forbindelse til data\" for at se listerne."); return; }
   try {
     await loadFile();
     const now = JSON.stringify(state);
@@ -274,6 +402,9 @@ async function refresh(force = false) {
     showNotice(e.message, true);
   }
 }
+
+// ---------- Handlere ----------
+document.querySelectorAll(".tab").forEach(b => b.onclick = () => setTab(b.dataset.tab));
 
 $("editBtn").onclick = () => {
   editMode = !editMode;
@@ -299,8 +430,21 @@ $("addForm").onsubmit = async e => {
   e.preventDefault();
   const text = $("newTask").value.trim();
   if (!text) return;
-  const ok = await change("Tilføj opgave", sec => { sec.items.push({ text, done: false }); });
-  if (ok) $("newTask").value = "";
+  const isRec = $("newRec").checked;
+  const ok = await changeFile("Tilføj opgave", () => {
+    const cur = currentSection();
+    cur.items.push({ text, done: false, rec: isRec });
+    if (isRec) for (const s of state.sections) if (s.week >= thisWeek && s !== cur) s.items.push({ text, done: false, rec: true });
+  });
+  if (ok) { $("newTask").value = ""; $("newRec").checked = false; }
+};
+
+$("shopForm").onsubmit = async e => {
+  e.preventDefault();
+  const text = $("shopInput").value.trim();
+  if (!text) return;
+  const ok = await changeFile("Tilføj vare", () => { state.shop.push({ text, done: false }); });
+  if (ok) $("shopInput").value = "";
 };
 
 $("tokenForm").onsubmit = e => {
@@ -313,6 +457,8 @@ $("tokenForm").onsubmit = e => {
   refresh(true);
 };
 
+updateWeekLabel();
+setTab("tasks");
 refresh(true);
 // Opdatér hvert 10. sekund, når siden er synlig, og når man kommer tilbage til fanen.
 setInterval(() => { if (!document.hidden) refresh(); }, 10000);

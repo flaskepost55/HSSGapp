@@ -22,8 +22,8 @@ test("læser eksemplet korrekt", () => {
   assert.equal(p.sections.length, 2);
   assert.equal(p.sections[0].week, "2026-W51");
   assert.deepEqual(p.sections[0].items, [
-    { text: "Gør rent i køkkenet", done: false },
-    { text: "Købe ind", done: true },
+    { text: "Gør rent i køkkenet", done: false, rec: false },
+    { text: "Købe ind", done: true, rec: false },
   ]);
 });
 
@@ -54,17 +54,17 @@ test("tom fil giver standardtitel og ingen uger", () => {
 test("CRLF og ekstra tomme linjer", () => {
   const p = parse("# T\r\n\r\n\r\n## 2026-W01\r\n- [X] Hej\r\n\r\n");
   assert.equal(p.title, "T");
-  assert.deepEqual(p.sections[0].items, [{ text: "Hej", done: true }]);
+  assert.deepEqual(p.sections[0].items, [{ text: "Hej", done: true, rec: false }]);
 });
 
 test("ukendte linjer ignoreres", () => {
   const p = parse("# T\nTilfældig tekst\n## 2026-W02\n* punkt\n- [ ] Ja\n");
-  assert.deepEqual(p.sections[0].items, [{ text: "Ja", done: false }]);
+  assert.deepEqual(p.sections[0].items, [{ text: "Ja", done: false, rec: false }]);
 });
 
 test("opgave uden for en uge ignoreres", () => {
   const p = parse("# T\n- [ ] Lost\n## 2026-W03\n- [ ] Found\n");
-  assert.deepEqual(p.sections[0].items, [{ text: "Found", done: false }]);
+  assert.deepEqual(p.sections[0].items, [{ text: "Found", done: false, rec: false }]);
 });
 
 test("linjeskift i tekst bliver til mellemrum", () => {
@@ -79,6 +79,37 @@ test("tom titel bruger standard", () => {
 test("isoWeek giver ISO-uge", () => {
   assert.equal(isoWeek(new Date(2026, 11, 16)), "2026-W51");
   assert.equal(isoWeek(new Date(2026, 0, 1)), "2026-W01");
+});
+
+test("(fast) læses og skrives som rec", () => {
+  const p = parse("# T\n## 2026-W10\n- [ ] (fast) Gør rent\n- [ ] Kun denne\n");
+  assert.deepEqual(p.sections[0].items, [
+    { text: "Gør rent", done: false, rec: true },
+    { text: "Kun denne", done: false, rec: false },
+  ]);
+  const out = serialize(p);
+  assert.ok(out.includes("- [ ] (fast) Gør rent"));
+  assert.ok(out.includes("- [ ] Kun denne\n") || out.endsWith("- [ ] Kun denne\n"));
+});
+
+test("indkøbslisten læses og skrives", () => {
+  const p = parse("# T\n## 2026-W10\n- [x] Gør rent\n\n## Indkøb\n- [ ] Mælk\n- [x] Æg\n");
+  assert.deepEqual(p.shop, [
+    { text: "Mælk", done: false },
+    { text: "Æg", done: true },
+  ]);
+  assert.deepEqual(p.sections[0].items, [{ text: "Gør rent", done: true, rec: false }]);
+  assert.deepEqual(parse(serialize(p)), p);
+});
+
+test("opgaver under Indkøb hører ikke til sidste uge", () => {
+  const p = parse("## 2026-W10\n- [ ] A\n## Indkøb\n- [ ] B\n");
+  assert.equal(p.sections[0].items.length, 1);
+  assert.equal(p.shop.length, 1);
+});
+
+test("tom indkøbsliste skrives ikke", () => {
+  assert.ok(!serialize({ title: "T", sections: [], shop: [] }).includes("## " + "Indkøb"));
 });
 
 let failed = 0;

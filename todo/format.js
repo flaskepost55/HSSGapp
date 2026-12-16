@@ -2,13 +2,20 @@
 // eksisterende filer stadig læses korrekt (se todo/test-format.mjs).
 //
 // Eksempel:
-//   # Vores ugentlige opgaver
+//   # HSSG-HUB
 //
 //   ## 2026-W51
-//   - [ ] Gør rent i køkkenet
+//   - [ ] (fast) Gør rent i køkkenet
 //   - [x] Købe ind
+//
+//   ## Indkøb
+//   - [ ] Mælk
+//
+// "(fast)" betyder, at opgaven gælder hver uge fra den uge, den blev oprettet.
+// "## Indkøb" er listen over ting, vi mangler at købe ind.
 
-export const DEFAULT_TITLE = "Vores ugentlige opgaver";
+export const DEFAULT_TITLE = "HSSG-HUB";
+export const SHOP_HEADING = "Indkøb";
 
 export function isoWeek(d) {
   const t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
@@ -25,31 +32,48 @@ export function parse(text) {
   const lines = String(text || "").replace(/\r/g, "").split("\n");
   let title = null;
   const sections = [];
-  let cur = null;
+  const shop = [];
+  let cur = null;      // den aktuelle ugesektion
+  let inShop = false;  // står vi i indkøbslisten?
   for (const line of lines) {
-    if (title === null && cur === null) {
+    if (title === null && cur === null && !inShop) {
       const t = line.match(/^#\s+(.*)$/);
       if (t) { title = t[1].trim(); continue; }
     }
-    const h = line.match(/^##\s+(\d{4}-W\d{2})\s*$/);
-    if (h) { cur = { week: h[1], items: [] }; sections.push(cur); continue; }
+    const w = line.match(/^##\s+(\d{4}-W\d{2})\s*$/);
+    if (w) { cur = { week: w[1], items: [] }; sections.push(cur); inShop = false; continue; }
+    const h = line.match(/^##\s+(.*?)\s*$/);
+    if (h) { cur = null; inShop = h[1] === SHOP_HEADING; continue; }
     const m = line.match(/^- \[( |x|X)\] (.*)$/);
-    if (m && cur) {
-      const text = m[2].trim();
-      if (text) cur.items.push({ text, done: m[1] !== " " });
+    if (!m) continue;
+    const text = m[2].trim();
+    if (!text) continue;
+    const done = m[1] !== " ";
+    if (inShop) {
+      shop.push({ text, done });
+    } else if (cur) {
+      const f = text.match(/^\(fast\)\s+(.*)$/);
+      cur.items.push({ text: f ? f[1] : text, done, rec: !!f });
     }
   }
-  return { title: title || DEFAULT_TITLE, sections };
+  return { title: title || DEFAULT_TITLE, sections, shop };
 }
 
-// Skriver filen. Uger sorteres, og afkrydsning skrives som [x] eller [ ].
-export function serialize({ title, sections }) {
+function line(it, prefix = "") {
+  return "- [" + (it.done ? "x" : " ") + "] " + prefix + String(it.text).replace(/\s*\n\s*/g, " ").trim();
+}
+
+// Skriver filen. Uger sorteres, og indkøbslisten står sidst.
+export function serialize({ title, sections, shop = [] }) {
   const out = ["# " + (String(title || "").trim() || DEFAULT_TITLE), ""];
   for (const s of [...sections].sort((a, b) => a.week.localeCompare(b.week))) {
     out.push("## " + s.week);
-    for (const it of s.items) {
-      out.push("- [" + (it.done ? "x" : " ") + "] " + String(it.text).replace(/\s*\n\s*/g, " ").trim());
-    }
+    for (const it of s.items) out.push(line(it, it.rec ? "(fast) " : ""));
+    out.push("");
+  }
+  if (shop.length) {
+    out.push("## " + SHOP_HEADING);
+    for (const it of shop) out.push(line(it));
     out.push("");
   }
   return out.join("\n");
