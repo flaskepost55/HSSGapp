@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="da">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Vores ugentlige opgaver</title>
+<style>
+:root{color-scheme:light dark;--bg:#faf8f5;--fg:#222;--muted:#888;--card:#fff;--accent:#e0708a;--line:#e8e4df;--bad:#b00020}
+@media (prefers-color-scheme:dark){:root{--bg:#1b1b1f;--fg:#eee;--muted:#999;--card:#26262c;--accent:#f08aa3;--line:#3a3a42;--bad:#ff8a9a}}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--fg);padding:24px 16px}
+main{max-width:520px;margin:0 auto}
+h1{font-size:1.5rem;margin:0 0 4px}
+.week{color:var(--muted);margin-bottom:16px}
+.progress{height:8px;background:var(--line);border-radius:4px;overflow:hidden;margin-bottom:16px}
+.progress div{height:100%;background:var(--accent);width:0;transition:width .2s}
+form{display:flex;gap:8px;margin-bottom:16px}
+input[type=text],input[type=password]{flex:1;min-width:0;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--fg);font:inherit}
+button{padding:10px 14px;border:0;border-radius:8px;background:var(--accent);color:#fff;font:inherit;cursor:pointer}
+button:disabled{opacity:.5;cursor:default}
+ul{list-style:none;padding:0;margin:0}
+li{display:flex;align-items:center;gap:12px;background:var(--card);border-radius:10px;padding:12px 14px;margin-bottom:8px}
+li label{flex:1;cursor:pointer}
+li.done label{text-decoration:line-through;color:var(--muted)}
+input[type=checkbox]{width:20px;height:20px;accent-color:var(--accent);cursor:pointer}
+.del{background:none;color:var(--muted);padding:4px 8px;font-size:1rem}
+.empty,.notice{color:var(--muted);text-align:center;padding:24px 0}
+.notice.err{color:var(--bad)}
+details{background:var(--card);border-radius:10px;padding:12px 14px;margin-top:24px;color:var(--muted)}
+details p{margin:8px 0;line-height:1.4}
+details form{margin:8px 0 0}
+</style>
+</head>
+<body>
+<main>
+<h1>Vores ugentlige opgaver</h1>
+<div class="week" id="week"></div>
+<div class="progress"><div id="bar"></div></div>
+<form id="addForm">
+  <input type="text" id="newTask" placeholder="Ny opgave, fx Gør rent i køkkenet" maxlength="120" autocomplete="off">
+  <button type="submit" id="addBtn">Tilføj</button>
+</form>
+<ul id="list"></ul>
+<div class="notice" id="notice"></div>
+
+<details id="setup">
+  <summary>Forbindelse til data (første gang på hver enhed)</summary>
+  <p>Opret et fine-grained token på GitHub (Settings → Developer settings → Fine-grained tokens) med kun adgang til repoet <b>flaskepost55/HSSG4-data</b> og tilladelsen <b>Contents: Read and write</b>. Indsæt det her. Det gemmes kun i denne browser.</p>
+  <form id="tokenForm">
+    <input type="password" id="token" placeholder="github_pat_…" autocomplete="off">
+    <button type="submit">Gem</button>
+  </form>
+  <p id="tokenStatus"></p>
+</details>
+</main>
+
+<script type="module">
+const OWNER = "flaskepost55";
+const REPO = "HSSG4-data";
+const FILE = "opgaver.md";
+const API = `https://api.github.com/repos/${OWNER}/${REPO}/contents/${FILE}`;
+const TOKEN_KEY = "todo_github_token";
+
+const $ = id => document.getElementById(id);
+
+function isoWeek(d) {
+  const t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
+  const day = t.getUTCDay() || 7;
+  t.setUTCDate(t.getUTCDate() + 4 - day);
+  const y0 = new Date(Date.UTC(t.getUTCFullYear(), 0, 1));
+  const w = Math.ceil(((t - y0) / 86400000 + 1) / 7);
+  return t.getUTCFullYear() + "-W" + String(w).padStart(2, "0");
+}
+
+const week = isoWeek(new Date());
+$("week").textContent = "Uge " + week.slice(6) + " (" + week + ")";
+
+// ---------- State ----------
+// File format (opgaver.md):
+//   # Ugentlige opgaver
+//   ## 2026-W51
+//   - [ ] Gør rent i køkkenet
+//   - [x] Købe ind
+let preamble = "# Ugentlige opgaver";
+let sections = [];   // [{ week, items: [{ text, done }] }]
+let sha = null;
+let busy = false;
+
+function parse(text) {
+  const lines = text.replace(/\r/g, "").split("\n");
+  const out = [];
+  let cur = null;
+  const pre = [];
+  for (const line of lines) {
+    const h = line.match(/^##\s+(\d{4}-W\d{2})\s*$/);
+    if (h) { cur = { week: h[1], items: [] }; out.push(cur); continue; }
+    const m = line.match(/^- \[( |x|X)\] (.*)$/);
+    if (m && cur) { cur.items.push({ text: m[2].trim(), done: m[1] !== " " }); continue; }
+    if (!cur && line.trim() && !line.startsWith("# ")) pre.push(line);
+  }
+  return { sections: out, extra: pre.join("\n") };
+}
+
+function serialize() {
+  const parts = [preamble, ""];
+  for (const s of [...sections].sort((a, b) => a.week.localeCompare(b.week))) {
+    parts.push("## " + s.week);
+    for (const it of s.items) parts.push("- [" + (it.done ? "x" : " ") + "] " + it.text);
+    parts.push("");
+  }
+  return parts.join("\n");
+}
+
+function currentSection() {
+  let s = sections.find(x => x.week === week);
+  if (!s) {
+    // Ny uge: kopiér opgaverne fra den seneste uge, men ikke afkrydsningerne
+    const last = [...sections].sort((a, b) => a.week.localeCompare(b.week)).pop();
+    s = { week, items: last ? last.items.map(i => ({ text: i.text, done: false })) : [] };
+    sections.push(s);
+  }
+  return s;
+}
+
+// ---------- GitHub API ----------
+function token() { return localStorage.getItem(TOKEN_KEY) || ""; }
+
+function b64decode(b64) {
+  const bin = atob(b64.replace(/\n/g, ""));
+  const bytes = Uint8Array.from(bin, c => c.charCodeAt(0));
+  return new TextDecoder().decode(bytes);
+}
+
+function b64encode(str) {
+  const bytes = new TextEncoder().encode(str);
+  let bin = "";
+  bytes.forEach(b => bin += String.fromCharCode(b));
+  return btoa(bin);
+}
+
+async function gh(url, opts = {}) {
+  const res = await fetch(url, {
+    ...opts,
+    headers: {
+      "Accept": "application/vnd.github+json",
+      "Authorization": "Bearer " + token(),
+      "X-GitHub-Api-Version": "2022-11-28",
+      ...(opts.headers || {})
+    }
+  });
+  return res;
+}
+
+async function loadFile() {
+  const res = await gh(API);
+  if (res.status === 404) { sha = null; sections = []; preamble = "# Ugentlige opgaver"; return; }
+  if (!res.ok) throw new Error("Hentning fejlede (" + res.status + ")");
+  const j = await res.json();
+  sha = j.sha;
+  const parsed = parse(b64decode(j.content || ""));
+  sections = parsed.sections;
+  preamble = "# Ugentlige opgaver";
+}
+
+async function saveFile(message) {
+  const body = { message, content: b64encode(serialize()), ...(sha ? { sha } : {}) };
+  const res = await gh(API, { method: "PUT", body: JSON.stringify(body), headers: { "Content-Type": "application/json" } });
+  if (res.status === 409 || res.status === 422) return false; // konflikt: nogen har gemt samtidig
+  if (!res.ok) throw new Error("Gemning fejlede (" + res.status + ")");
+  const j = await res.json();
+  sha = j.content.sha;
+  return true;
+}
+
+// Læs frisk, lav ændringen, gem. Prøver igen ved konflikt.
+async function change(message, fn) {
+  if (!token()) { showNotice("Indsæt dit token under \"Forbindelse til data\" først.", true); $("setup").open = true; return; }
+  if (busy) return;
+  busy = true;
+  setBusy(true);
+  try {
+    for (let attempt = 0; attempt < 3; attempt++) {
+      await loadFile();
+      fn(currentSection());
+      if (await saveFile(message)) { render(); showNotice(""); return; }
+    }
+    showNotice("Kunne ikke gemme, fordi filen blev ændret samtidig. Prøv igen.", true);
+  } catch (e) {
+    showNotice(e.message + ". Tjek at tokenet er gyldigt og har adgang til HSSG4-data.", true);
+  } finally {
+    busy = false;
+    setBusy(false);
+    await refresh();
+  }
+}
+
+function setBusy(b) {
+  for (const id of ["addBtn"]) $(id).disabled = b;
+}
+
+// ---------- UI ----------
+function showNotice(msg, err = false) {
+  const n = $("notice");
+  n.textContent = msg;
+  n.className = "notice" + (err ? " err" : "");
+}
+
+function render() {
+  const list = $("list");
+  list.replaceChildren();
+  const s = sections.find(x => x.week === week);
+  const items = s ? s.items : [];
+  const doneCount = items.filter(i => i.done).length;
+  items.forEach((it, idx) => {
+    const li = document.createElement("li");
+    if (it.done) li.className = "done";
+    const cb = document.createElement("input");
+    cb.type = "checkbox";
+    cb.checked = it.done;
+    cb.id = "cb-" + idx;
+    cb.onchange = () => change("Opdater opgaver", sec => { const x = sec.items[idx]; if (x) x.done = cb.checked; });
+    const label = document.createElement("label");
+    label.htmlFor = cb.id;
+    label.textContent = it.text;
+    const del = document.createElement("button");
+    del.type = "button";
+    del.className = "del";
+    del.title = "Slet opgave";
+    del.textContent = "×";
+    del.onclick = () => {
+      if (del.dataset.armed) change("Slet opgave", sec => { sec.items = sec.items.filter((_, i) => i !== idx); });
+      else { del.dataset.armed = "1"; del.textContent = "Slet?"; }
+    };
+    li.append(cb, label, del);
+    list.append(li);
+  });
+  if (!items.length) {
+    const e = document.createElement("div");
+    e.className = "empty";
+    e.textContent = "Ingen opgaver endnu. Tilføj den første ovenfor.";
+    list.append(e);
+  }
+  $("bar").style.width = (items.length ? (doneCount / items.length) * 100 : 0) + "%";
+}
+
+async function refresh() {
+  if (!token()) { $("list").replaceChildren(); showNotice("Indsæt dit token under \"Forbindelse til data\" for at se opgaverne."); return; }
+  try {
+    await loadFile();
+    render();
+  } catch (e) {
+    showNotice(e.message, true);
+  }
+}
+
+$("addForm").onsubmit = e => {
+  e.preventDefault();
+  const text = $("newTask").value.trim();
+  if (!text) return;
+  change("Tilføj opgave", sec => { sec.items.push({ text, done: false }); }).then(() => { $("newTask").value = ""; });
+};
+
+$("tokenForm").onsubmit = e => {
+  e.preventDefault();
+  const v = $("token").value.trim();
+  if (!v) return;
+  localStorage.setItem(TOKEN_KEY, v);
+  $("token").value = "";
+  $("tokenStatus").textContent = "Token gemt i denne browser.";
+  refresh();
+};
+
+refresh();
+</script>
+</body>
+</html>
