@@ -140,6 +140,7 @@ function b64encode(str) {
 
 async function gh(url, opts = {}) {
   const res = await fetch(url, {
+    cache: "no-store",
     ...opts,
     headers: {
       "Accept": "application/vnd.github+json",
@@ -243,11 +244,19 @@ function render() {
   $("bar").style.width = (items.length ? (doneCount / items.length) * 100 : 0) + "%";
 }
 
-async function refresh() {
+// Henter den aktuelle fil og tegner kun listen igen, hvis indholdet er ændret.
+// Så ser I ændringer fra den anden enhed uden at genindlæse siden.
+let lastSeen = null;
+async function refresh(force = false) {
+  if (busy) return;
   if (!token()) { $("list").replaceChildren(); showNotice("Indsæt dit token under \"Forbindelse til data\" for at se opgaverne."); return; }
   try {
+    const before = lastSeen;
     await loadFile();
-    render();
+    const now = JSON.stringify(sections);
+    lastSeen = now;
+    if (force || now !== before) render();
+    if (!busy) showNotice("");
   } catch (e) {
     showNotice(e.message, true);
   }
@@ -267,10 +276,14 @@ $("tokenForm").onsubmit = e => {
   localStorage.setItem(TOKEN_KEY, v);
   $("token").value = "";
   $("tokenStatus").textContent = "Token gemt i denne browser.";
-  refresh();
+  refresh(true);
 };
 
-refresh();
+refresh(true);
+// Opdatér hvert 10. sekund, når siden er synlig, og når man kommer tilbage til fanen.
+setInterval(() => { if (!document.hidden) refresh(); }, 10000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });
+window.addEventListener("focus", () => refresh());
 </script>
 </body>
 </html>
