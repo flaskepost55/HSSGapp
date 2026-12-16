@@ -96,7 +96,7 @@ details form{margin:8px 0 0}
 </main>
 
 <script type="module">
-import { parse, serialize, isoWeek, DEFAULT_TITLE } from "./format.js";
+import { parse, serialize, isoWeek, DEFAULT_TITLE } from "./format.js?v=3";
 
 const OWNER = "flaskepost55";
 const REPO = "HSSG4-data";
@@ -153,9 +153,9 @@ async function loadFile() {
   const j = await res.json();
   sha = j.sha;
   const p = parse(b64decode(j.content || ""));
-  state.title = p.title;
-  state.sections = p.sections;
-  state.shop = p.shop;
+  state.title = p.title || DEFAULT_TITLE;
+  state.sections = p.sections || [];
+  state.shop = p.shop || [];
 }
 
 async function saveFile(message) {
