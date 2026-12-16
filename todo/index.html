@@ -12,6 +12,8 @@
 body{margin:0;font-family:system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--fg);padding:24px 16px}
 main{max-width:520px;margin:0 auto}
 .head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:12px}
+.topbar{display:flex;justify-content:flex-end;margin-bottom:8px}
+.switch{display:inline-block;background:var(--accent);color:#fff;border-radius:999px;padding:8px 14px;font-weight:600;font-size:14px;text-decoration:none}
 h1{font-size:1.5rem;margin:0;flex:1;min-width:0;overflow-wrap:anywhere;border-radius:4px}
 .hcol{display:flex;flex-direction:column;align-items:flex-end;gap:6px;flex:none}
 .ghost{background:none;color:var(--accent);border:1px solid var(--accent);padding:6px 12px;font-size:.9rem;white-space:nowrap}
@@ -49,6 +51,7 @@ details form{margin:8px 0 0}
 </head>
 <body>
 <main>
+<div class="topbar"><a class="switch" href="../husholdning/">Husholdning →</a></div>
 <div class="head">
   <h1 id="title"></h1>
   <div class="hcol">
@@ -111,7 +114,7 @@ const thisWeek = isoWeek(new Date());
 let week = thisWeek;
 
 // Hele indholdet af opgaver.md. Formatet er i format.js.
-const state = { title: DEFAULT_TITLE, sections: [], shop: [] };
+const state = { title: DEFAULT_TITLE, sections: [], shop: [], extra: "" };
 let sha = null;
 let busy = false;
 let editMode = false;
@@ -148,7 +151,7 @@ async function gh(url, opts = {}) {
 
 async function loadFile() {
   const res = await gh(API);
-  if (res.status === 404) { sha = null; state.title = DEFAULT_TITLE; state.sections = []; state.shop = []; return; }
+  if (res.status === 404) { sha = null; state.title = DEFAULT_TITLE; state.sections = []; state.shop = []; state.extra = ""; return; }
   if (!res.ok) throw new Error("Hentning fejlede (" + res.status + ")");
   const j = await res.json();
   sha = j.sha;
@@ -156,6 +159,7 @@ async function loadFile() {
   state.title = p.title || DEFAULT_TITLE;
   state.sections = p.sections || [];
   state.shop = p.shop || [];
+  state.extra = p.extra || "";
 }
 
 async function saveFile(message) {

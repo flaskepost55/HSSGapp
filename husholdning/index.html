@@ -1,0 +1,497 @@
+<!DOCTYPE html>
+<html lang="da">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Husholdning</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#121418);--ink:light-dark(#17191e,#eef0f3);--mut:light-dark(#5f6672,#9aa1ad);--line:light-dark(#e4e6ea,#2a2e36);--card:light-dark(#f4f5f7,#1b1e25);--sun:#ffd23f;--p0:light-dark(#2563d9,#6c9cff);--p1:light-dark(#d93a72,#ff7aa6);--pb:light-dark(#6d4fe0,#a48cff)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{line-height:1.08;margin:0}h2{font-size:clamp(26px,5vw,36px);font-weight:800}
+button,input,select{font:inherit;color:inherit}
+input,select{font-size:16px;min-height:44px;padding:8px 12px;border:1.5px solid var(--line);border-radius:12px;background:var(--bg)}
+button{min-height:44px;cursor:pointer;border:0;border-radius:12px;padding:8px 14px;font-weight:600;background:var(--card)}
+.pri{background:var(--ink);color:var(--bg)}
+:focus-visible{outline:3px solid var(--p0);outline-offset:2px}
+.wrap{max-width:1240px;margin:0 auto;padding:0 16px}
+.mut{color:var(--mut)}small{font-size:13px}
+.w0{--c:var(--p0)}.w1{--c:var(--p1)}.wb{--c:var(--pb)}.ws{--c:var(--mut)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.switch{display:inline-block;background:#17191e;color:#ffd23f;border-radius:999px;padding:8px 14px;font-weight:600;font-size:14px;text-decoration:none}
+.topbar{display:flex;justify-content:flex-end;padding:8px 16px 0;background:var(--sun)}
+header{background:var(--sun);color:#17191e}
+header .wrap{display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:6px 16px;padding-top:18px;padding-bottom:12px}
+header h1{font-size:clamp(28px,6vw,44px);font-weight:800;letter-spacing:-.02em}
+#who{display:flex;gap:14px;font-weight:600;font-size:15px}#who span{display:flex;align-items:center;gap:6px}
+#who i{width:12px;height:12px;border-radius:50%;background:var(--c)}
+header .w0{--c:#2563d9}header .w1{--c:#d93a72}
+#sync{font-size:13px;width:100%;opacity:.75}
+nav{position:sticky;top:0;z-index:5;background:var(--sun);border-bottom:1px solid #0002}
+nav .wrap{display:flex;gap:6px;overflow-x:auto;padding-bottom:10px;scrollbar-width:none}
+nav button{flex:none;background:#ffffff80;color:#17191e;border-radius:999px;padding:8px 16px}
+nav button[aria-current=page]{background:#17191e;color:#ffd23f}
+main{padding:22px 0 60px}
+section[hidden]{display:none}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:16px}
+.seg{display:inline-flex;background:var(--card);border-radius:12px;padding:3px}
+.seg button{background:none;padding:6px 14px;min-height:38px}.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.nav2{display:flex;gap:6px;align-items:center}.nav2 b{min-width:9em;text-align:center}
+</style>
+<div class="topbar"><a class="switch" href="../todo/">Opgaver og indkøb →</a></div>
+<header><div class="wrap">
+<h1>Vores husholdning</h1>
+<div id="who"><span class="w0"><i></i><b id="hn0">Son</b></span><span class="w1"><i></i><b id="hn1">Sofie</b></span></div>
+<div id="sync">Forbinder…</div>
+</div></header>
+<nav aria-label="Sektioner"><div class="wrap" id="tabs">
+<button data-v="overblik">Overblik</button><button data-v="todo">To-do</button><button data-v="rengoring">Rengøring</button><button data-v="okonomi">Økonomi</button><button data-v="historik">Historik</button>
+</div></nav>
+<main class="wrap">
+
+<style>
+.week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px}
+@media(max-width:820px){.week{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.day{background:var(--card);border-radius:16px;padding:10px;min-height:150px;border:2.5px solid transparent;display:flex;flex-direction:column;gap:6px}
+.day.today{border-color:var(--sun);background:color-mix(in srgb,var(--sun) 14%,var(--card))}
+.day h3{font-size:15px;display:flex;justify-content:space-between;gap:4px}.day h3 small{font-weight:500;color:var(--mut)}
+.it{display:flex;gap:8px;align-items:flex-start;text-align:start;width:100%;background:var(--bg);padding:8px 9px;min-height:44px;border-radius:10px;font-weight:500;font-size:14px;line-height:1.25}
+.it i{flex:none;width:18px;height:18px;margin-top:1px;border-radius:6px;border:2.5px solid var(--c);display:grid;place-items:center}
+.it small{display:block;color:var(--c);font-weight:600;font-size:12.5px;margin-top:2px}
+.it.dn{opacity:.55}.it.dn>span>span{text-decoration:line-through}.it.dn i{background:var(--c)}
+.it.dn i::after{content:"";width:5px;height:9px;border:solid var(--bg);border-width:0 2.5px 2.5px 0;transform:translateY(-1px) rotate(45deg)}
+.empty{color:var(--mut);font-size:13px;padding:4px 2px}
+.month{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.month .hd{font-size:13px;color:var(--mut);text-align:center;font-weight:600}
+.mc{aspect-ratio:1/1;min-height:44px;padding:5px;border-radius:12px;background:var(--card);display:flex;flex-direction:column;justify-content:space-between;align-items:flex-start;font-weight:600;font-size:14px}
+.mc.out{opacity:.35}.mc.today{box-shadow:inset 0 0 0 2.5px var(--sun)}.mc.sel{background:var(--ink);color:var(--bg)}
+.dots{display:flex;flex-wrap:wrap;gap:3px}.dots i{width:8px;height:8px;border-radius:50%;background:var(--c)}.dots i.d{opacity:.3}
+#mlist{margin-top:16px;display:grid;gap:6px;max-width:560px}
+#mlist h3{font-size:18px;margin-bottom:4px}
+.names{margin-top:36px;padding-top:18px;border-top:1px solid var(--line);display:flex;flex-wrap:wrap;gap:10px;align-items:end}
+.names label{display:grid;gap:4px;font-size:14px;font-weight:600}
+</style>
+<section id="v-overblik">
+<div class="bar">
+<div class="seg"><button data-mode="uge">Uge</button><button data-mode="maaned">Måned</button></div>
+<div class="nav2"><button data-act="prev" aria-label="Forrige">‹</button><b id="per"></b><button data-act="next" aria-label="Næste">›</button><button data-act="now">I dag</button></div>
+</div>
+<div id="cal"></div>
+<div id="mlist"></div>
+<div class="names"><label>Navn 1<input id="n0" autocomplete="off"></label><label>Navn 2<input id="n1" autocomplete="off"></label><span class="mut" style="font-size:14px">Navnene gemmes for jer begge.</span></div>
+</section>
+
+<style>
+.f{display:grid;grid-template-columns:2fr 1fr 1fr auto;gap:8px;background:var(--card);padding:12px;border-radius:16px;margin-bottom:20px}
+.f.c5{grid-template-columns:2fr 1fr 1fr 1fr auto}
+@media(max-width:700px){.f,.f.c5{grid-template-columns:1fr 1fr}.f>:first-child{grid-column:1/-1}.f button{grid-column:1/-1}}
+.f label{display:grid;gap:3px;font-size:13px;font-weight:600;color:var(--mut)}
+.list{display:grid;gap:6px}
+.row{display:flex;gap:10px;align-items:center;background:var(--card);border-radius:14px;padding:6px 6px 6px 8px}
+.row .it{background:none;flex:1;padding:6px}
+.row .meta{font-size:13px;color:var(--mut);text-align:end}
+.x{background:none;color:var(--mut);font-size:22px;padding:0;width:44px;flex:none}
+details{margin-top:18px}summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
+</style>
+<section id="v-todo" hidden>
+<div class="bar"><h2>To-do</h2></div>
+<form class="f" id="tf">
+<input id="todo-t" placeholder="Hvad skal gøres?" required aria-label="Opgave">
+<label>Dato (valgfri)<input id="todo-d" type="date"></label>
+<label>Hvem<select id="todo-w"><option value="b">Begge</option><option value="0" class="o0">Son</option><option value="1" class="o1">Sofie</option></select></label>
+<button class="pri">Tilføj</button>
+</form>
+<div class="list" id="tlist"></div>
+<details id="tdone"><summary></summary><div class="list" id="tdl"></div><button data-act="clrdone" style="margin-top:8px">Ryd færdige</button></details>
+</section>
+
+<section id="v-rengoring" hidden>
+<div class="bar"><h2>Rengøring</h2></div>
+<form class="f c5" id="cf">
+<input id="ch-t" placeholder="Fx støvsuge stuen" required aria-label="Opgave">
+<label>Hvor tit<select id="ch-e"></select></label>
+<label>Hvem<select id="ch-w"><option value="s">Skiftes</option><option value="b">Begge</option><option value="0" class="o0">Son</option><option value="1" class="o1">Sofie</option></select></label>
+<label>Første gang<input id="ch-s" type="date"></label>
+<button class="pri">Tilføj</button>
+</form>
+<style>
+.cm{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.cm .hd{font-size:13px;color:var(--mut);text-align:center;font-weight:600;padding-bottom:2px}
+.cc{min-height:118px;background:var(--card);border-radius:12px;padding:6px;display:flex;flex-direction:column;gap:3px;cursor:pointer;border:2px solid transparent}
+.cc.out{opacity:.4}.cc.today{border-color:var(--sun)}.cc.sel{border-color:var(--ink)}
+.cc .n{font-weight:700;font-size:14px;padding:0 2px}
+.pill{display:block;width:100%;min-height:26px;padding:3px 7px;font-size:13px;line-height:1.3;border-radius:7px;background:color-mix(in srgb,var(--c) 20%,var(--bg));text-align:start;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600}
+.pill.dn{text-decoration:line-through;opacity:.45}
+.cc .dots{display:none}
+@media(max-width:760px){.cc{min-height:58px;aspect-ratio:auto}.cc .pill{display:none}.cc .dots{display:flex}}
+#cday{margin-top:16px;display:grid;gap:6px;max-width:560px}#cday h3{font-size:18px;margin-bottom:4px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.chip{display:flex;align-items:center;gap:6px;background:var(--card);border-radius:999px;padding:2px 2px 2px 12px;font-size:14px;font-weight:600}
+.chip i{width:10px;height:10px;border-radius:50%;background:var(--c)}.chip small{color:var(--mut);font-weight:500}
+.chip .x{width:40px;min-height:40px}
+</style>
+<div class="bar"><div class="seg"><button data-cmode="maaned">Måned</button><button data-cmode="uge">Uge</button><button data-cmode="dag">Dag</button></div><div class="nav2"><button data-act="cprev" aria-label="Forrige måned">‹</button><b id="cper"></b><button data-act="cnext" aria-label="Næste måned">›</button><button data-act="cnow">I dag</button></div></div>
+<div id="ccal"></div>
+<div id="cday"></div>
+<details id="call"><summary>Alle rengøringsopgaver</summary><div class="chips" id="clist"></div></details>
+</section>
+
+<style>
+.inc{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:18px}
+.inc label{display:grid;gap:4px;font-weight:700;background:var(--card);padding:12px;border-radius:16px;color:var(--c)}
+.split{display:flex;height:44px;border-radius:12px;overflow:hidden;font-weight:700;font-size:14px;margin:8px 0 18px}
+.split div{display:flex;align-items:center;padding:0 12px;color:#fff;white-space:nowrap;transition:width .3s}
+.sum{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:26px}
+.sum>div{border:2px solid var(--c);border-radius:16px;padding:14px}
+.sum h3{color:var(--c);font-size:18px;margin-bottom:8px}
+.sum dl{margin:0;display:grid;grid-template-columns:1fr auto;gap:4px 10px;font-size:15px}.sum dd{margin:0;font-weight:700;text-align:end}
+.sum .big{font-size:clamp(22px,4vw,30px);font-weight:800;grid-column:1/-1;text-align:start;margin-top:6px}
+.ex{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) auto;gap:6px;align-items:center;margin-bottom:6px}
+.tot{display:flex;justify-content:space-between;font-weight:800;font-size:18px;padding:12px 4px;border-top:2px solid var(--ink);margin-top:6px}
+.gap{margin-top:12px}
+</style>
+<section id="v-okonomi" hidden>
+<div class="bar"><h2>Økonomi</h2>
+<div class="nav2"><button data-act="eprev" aria-label="Forrige måned">‹</button><b id="eper"></b><button data-act="enext" aria-label="Næste måned">›</button></div></div>
+<div id="econ"></div>
+</section>
+
+<style>
+#hchart{width:100%;height:260px;display:block;margin:8px 0 22px}
+#hchart text{font:12px Figtree,sans-serif;fill:var(--mut)}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{padding:10px 8px;border-bottom:1px solid var(--line);text-align:end}th:first-child,td:first-child{text-align:start}
+th{font-size:13px;color:var(--mut);font-weight:600}
+.scroll{overflow-x:auto}
+</style>
+<section id="v-historik" hidden>
+<div class="bar"><h2 id="hhead">Historik</h2></div>
+<p class="mut" id="hsub"></p>
+<svg id="hchart" role="img" aria-label="Udbetalt løn pr. måned"></svg>
+<div class="scroll"><table><thead><tr><th>Måned</th><th id="th0">Son</th><th id="th1">Sofie</th><th>I alt</th><th>Fordeling</th><th>Fællesudg.</th></tr></thead><tbody id="htb"></tbody></table></div>
+</section>
+</main>
+
+<script>
+{
+const $=i=>document.getElementById(i);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const DAYS=['Mandag','Tirsdag','Onsdag','Torsdag','Fredag','Lørdag','Søndag'];
+const MON=['januar','februar','marts','april','maj','juni','juli','august','september','oktober','november','december'];
+const FREQ=[[1,'Hver dag'],[2,'Hver 2. dag'],[3,'Hver 3. dag'],[7,'Hver uge'],[14,'Hver 2. uge'],[21,'Hver 3. uge'],[28,'Hver 4. uge']];
+const pad=n=>String(n).padStart(2,'0');
+const ds=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const pd=s=>{const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
+const addD=(d,n)=>{const x=new Date(d.getFullYear(),d.getMonth(),d.getDate());x.setDate(x.getDate()+n);return x};
+const diff=(a,b)=>Math.round((pd(b)-pd(a))/864e5);
+const monday=d=>addD(d,-((d.getDay()+6)%7));
+const mk=d=>d.getFullYear()+'-'+pad(d.getMonth()+1);
+const mlabel=k=>{const[y,m]=k.split('-').map(Number);return MON[m-1]+' '+y};
+const mshort=k=>{const[y,m]=k.split('-').map(Number);return MON[m-1].slice(0,3)+' '+String(y).slice(2)};
+const shift=(k,n)=>{const[y,m]=k.split('-').map(Number);return mk(new Date(y,m-1+n,1))};
+const kr=n=>new Intl.NumberFormat('da-DK',{maximumFractionDigits:0}).format(Math.round(n||0))+' kr.';
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const isoW=d=>{const t=new Date(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate()));const w=t.getUTCDay()||7;t.setUTCDate(t.getUTCDate()+4-w);return Math.ceil(((t-Date.UTC(t.getUTCFullYear(),0,1))/864e5+1)/7)};
+const today=()=>ds(new Date());
+
+let S={names:['Son','Sofie'],todos:{},chores:{},months:{}};
+let view='overblik',mode='uge',wk=monday(new Date()),mo=new Date(new Date().getFullYear(),new Date().getMonth(),1),sel=today(),em=mk(new Date());
+try{mode=localStorage.getItem('hh-mode')||'uge'}catch(e){}
+
+const wname=w=>w==='0'?S.names[0]:w==='1'?S.names[1]:w==='b'?'Begge':'Skiftes';
+
+/* items on a date */
+function itemsOn(d){
+  const out=[];
+  for(const c of Object.values(S.chores)){
+    if(!c.start||!c.every)continue;
+    const n=diff(c.start,d);if(n<0||n%c.every)continue;
+    const w=c.who==='s'?String((n/c.every)%2):c.who;
+    out.push({k:'chore',id:c.id,t:c.title,w,done:(c.done||[]).includes(d),d});
+  }
+  for(const t of Object.values(S.todos))if(t.date===d)out.push({k:'todo',id:t.id,t:t.title,w:t.who,done:!!t.done,d});
+  return out.sort((a,b)=>a.done-b.done||a.t.localeCompare(b.t,'da'));
+}
+const itemBtn=x=>`<button class="it w${x.w}${x.done?' dn':''}" data-act="tog" data-k="${x.k}" data-id="${esc(x.id)}" data-d="${x.d}"><i></i><span><span>${esc(x.t)}</span><small>${esc(wname(x.w))}</small></span></button>`;
+
+/* overblik */
+function rOverblik(){
+  document.querySelectorAll('[data-mode]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.mode===mode));
+  const td=today();
+  if(mode==='uge'){
+    const end=addD(wk,6);
+    $('per').textContent=`Uge ${isoW(wk)} · ${wk.getDate()}.${wk.getMonth()!==end.getMonth()?' '+MON[wk.getMonth()].slice(0,3)+'.':''}–${end.getDate()}. ${MON[end.getMonth()].slice(0,3)}.`;
+    let h='';
+    for(let i=0;i<7;i++){
+      const d=ds(addD(wk,i)),it=itemsOn(d),dn=it.filter(x=>x.done).length;
+      h+=`<div class="day${d===td?' today':''}"><h3>${DAYS[i]} ${pd(d).getDate()}.<small>${it.length?dn+'/'+it.length:''}</small></h3>${it.map(itemBtn).join('')||'<div class="empty">Fri</div>'}</div>`;
+    }
+    $('cal').innerHTML=`<div class="week">${h}</div>`;$('mlist').innerHTML='';
+  }else{
+    $('per').textContent=MON[mo.getMonth()][0].toUpperCase()+MON[mo.getMonth()].slice(1)+' '+mo.getFullYear();
+    const st=monday(mo),last=new Date(mo.getFullYear(),mo.getMonth()+1,0),cells=Math.ceil((diff(ds(st),ds(last))+1)/7)*7;
+    let h=DAYS.map(x=>`<div class="hd">${x.slice(0,3)}</div>`).join('');
+    for(let i=0;i<cells;i++){
+      const dd=addD(st,i),d=ds(dd),it=itemsOn(d);
+      h+=`<button class="mc${dd.getMonth()!==mo.getMonth()?' out':''}${d===td?' today':''}${d===sel?' sel':''}" data-act="pick" data-d="${d}" aria-label="${dd.getDate()}. ${MON[dd.getMonth()]}, ${it.length} opgaver"><span>${dd.getDate()}</span><span class="dots">${it.slice(0,6).map(x=>`<i class="w${x.w}${x.done?' d':''}"></i>`).join('')}</span></button>`;
+    }
+    $('cal').innerHTML=`<div class="month">${h}</div>`;
+    const sd=pd(sel),it=itemsOn(sel);
+    $('mlist').innerHTML=`<h3>${DAYS[(sd.getDay()+6)%7]} ${sd.getDate()}. ${MON[sd.getMonth()]}</h3>${it.map(itemBtn).join('')||'<div class="empty">Ingen opgaver denne dag.</div>'}`;
+  }
+}
+
+/* todo */
+function rTodo(){
+  const all=Object.values(S.todos),open=all.filter(t=>!t.done).sort((a,b)=>(a.date||'9')<(b.date||'9')?-1:(a.date||'9')>(b.date||'9')?1:(a.created||0)-(b.created||0)),done=all.filter(t=>t.done);
+  const row=t=>{const dl=t.date?(()=>{const d=pd(t.date);return `${DAYS[(d.getDay()+6)%7].slice(0,3)} ${d.getDate()}. ${MON[d.getMonth()].slice(0,3)}.`})():'';
+    return `<div class="row">${itemBtn({k:'todo',id:t.id,t:t.title,w:t.who,done:t.done,d:t.date||''})}<span class="meta${t.date&&t.date<today()&&!t.done?' late':''}">${dl}</span><button class="x" data-act="deltodo" data-id="${esc(t.id)}" aria-label="Slet">×</button></div>`};
+  $('tlist').innerHTML=open.map(row).join('')||'<div class="empty">Intet på listen. Godt gået!</div>';
+  $('tdone').hidden=!done.length;$('tdone').querySelector('summary').textContent=`Færdige (${done.length})`;
+  $('tdl').innerHTML=done.map(row).join('');
+}
+
+/* chores */
+function nextOcc(c,from){const n=diff(c.start,from);if(n<=0)return{d:c.start,n:0};const k=Math.ceil(n/c.every);return{d:ds(addD(pd(c.start),k*c.every)),n:k*c.every}}
+let cmo=new Date(new Date().getFullYear(),new Date().getMonth(),1),csel=today();
+const choresOn=d=>itemsOn(d).filter(x=>x.k==='chore');
+let cmode='maaned';try{cmode=localStorage.getItem('hh-cmode')||'maaned'}catch(e){}
+function rChores(){
+  document.querySelectorAll('[data-cmode]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.cmode===cmode));
+  if(cmode!=='maaned'){
+    const td=today();
+    if(cmode==='uge'){
+      const w0=monday(pd(csel)),end=addD(w0,6);
+      $('cper').textContent=`Uge ${isoW(w0)} · ${w0.getDate()}.–${end.getDate()}. ${MON[end.getMonth()].slice(0,3)}.`;
+      let h='';
+      for(let i=0;i<7;i++){const d=ds(addD(w0,i)),it=choresOn(d),dn=it.filter(x=>x.done).length;
+        h+=`<div class="day${d===td?' today':''}"><h3>${DAYS[i]} ${pd(d).getDate()}.<small>${it.length?dn+'/'+it.length:''}</small></h3>${it.map(itemBtn).join('')||'<div class="empty">Fri</div>'}</div>`}
+      $('ccal').innerHTML=`<div class="week">${h}</div>`;
+    }else{
+      const sd=pd(csel),it=choresOn(csel),dn=it.filter(x=>x.done).length;
+      $('cper').textContent=`${DAYS[(sd.getDay()+6)%7]} ${sd.getDate()}. ${MON[sd.getMonth()]}`;
+      $('ccal').innerHTML=`<div class="day${csel===td?' today':''}" style="max-width:560px;min-height:0"><h3>${csel===td?'I dag':'Opgaver'}<small>${it.length?dn+' af '+it.length+' klaret':''}</small></h3>${it.map(itemBtn).join('')||'<div class="empty">Ingen rengøring denne dag.</div>'}</div>`;
+    }
+    $('cday').innerHTML='';
+  }else{
+  const td=today(),M=cmo.getMonth();
+  $('cper').textContent=MON[M][0].toUpperCase()+MON[M].slice(1)+' '+cmo.getFullYear();
+  const st=monday(cmo),last=new Date(cmo.getFullYear(),M+1,0),cells=Math.ceil((diff(ds(st),ds(last))+1)/7)*7;
+  let h=DAYS.map(x=>`<div class="hd">${x.slice(0,3)}</div>`).join('');
+  for(let i=0;i<cells;i++){
+    const dd=addD(st,i),d=ds(dd),it=choresOn(d);
+    h+=`<div class="cc${dd.getMonth()!==M?' out':''}${d===td?' today':''}${d===csel?' sel':''}" data-cpick="${d}"><span class="n">${dd.getDate()}</span>${it.map(x=>`<button class="pill w${x.w}${x.done?' dn':''}" data-act="tog" data-k="chore" data-id="${esc(x.id)}" data-d="${d}" title="${esc(x.t)} · ${esc(wname(x.w))}">${esc(x.t)}</button>`).join('')}<span class="dots">${it.slice(0,6).map(x=>`<i class="w${x.w}${x.done?' d':''}"></i>`).join('')}</span></div>`;
+  }
+  $('ccal').innerHTML=`<div class="cm">${h}</div>`;
+  const sd=pd(csel),it=choresOn(csel);
+  $('cday').innerHTML=`<h3>${DAYS[(sd.getDay()+6)%7]} ${sd.getDate()}. ${MON[sd.getMonth()]}</h3>${it.map(itemBtn).join('')||'<div class="empty">Ingen rengøring denne dag.</div>'}`;
+  }
+  const cs=Object.values(S.chores).sort((a,b)=>a.title.localeCompare(b.title,'da'));
+  $('clist').innerHTML=cs.map(c=>{const fl=(FREQ.find(f=>f[0]===c.every)||[0,'Hver '+c.every+'. dag'])[1];
+    return `<span class="chip w${c.who}"><i></i>${esc(c.title)} <small>${fl} · ${esc(wname(c.who))}</small><button class="x" data-act="delchore" data-id="${esc(c.id)}" aria-label="Slet ${esc(c.title)}">×</button></span>`}).join('')||'<div class="empty">Ingen rengøringsopgaver endnu.</div>';
+  $('call').querySelector('summary').textContent=`Alle rengøringsopgaver (${cs.length})`;
+}
+
+/* economy */
+const getM=k=>S.months[k]||{inc:[0,0],exp:[]};
+function calc(m){const i0=+m.inc[0]||0,i1=+m.inc[1]||0,tot=i0+i1,s0=tot?i0/tot:.5,ex=(m.exp||[]).reduce((a,e)=>a+(+e.a||0),0);return{i0,i1,tot,s0,s1:1-s0,ex,p0:ex*s0,p1:ex*(1-s0)}}
+function rEcon(){
+  $('eper').textContent=mlabel(em)[0].toUpperCase()+mlabel(em).slice(1);
+  const m=getM(em),prev=S.months[shift(em,-1)];
+  $('econ').innerHTML=`
+<div class="inc"><label class="w0">${esc(S.names[0])} – udbetalt løn<input inputmode="decimal" data-e="i0" value="${m.inc[0]||''}" placeholder="0"></label><label class="w1">${esc(S.names[1])} – udbetalt løn<input inputmode="decimal" data-e="i1" value="${m.inc[1]||''}" placeholder="0"></label></div>
+<div id="esum"></div>
+<h3 style="font-size:20px;margin-bottom:10px">Fællesudgifter</h3>
+<div id="exl">${(m.exp||[]).map((e,i)=>`<div class="ex"><input data-e="n" data-i="${i}" value="${esc(e.n)}" aria-label="Udgift"><input inputmode="decimal" data-e="a" data-i="${i}" value="${e.a||''}" aria-label="Beløb"><button class="x" data-act="delexp" data-i="${i}" aria-label="Slet">×</button></div>`).join('')}</div>
+<div class="ex gap"><input id="ex-n" placeholder="Ny udgift, fx husleje" aria-label="Ny udgift"><input id="ex-a" inputmode="decimal" placeholder="Beløb" aria-label="Beløb"><button class="pri" data-act="addexp">Tilføj</button></div>
+<div class="tot"><span>I alt</span><span id="extot"></span></div>
+${!(m.exp||[]).length&&prev&&(prev.exp||[]).length?`<button data-act="copyexp" class="gap">Hent udgifter fra ${esc(mlabel(shift(em,-1)))}</button>`:''}`;
+  rSum();
+}
+function rSum(){
+  const c=calc(getM(em)),p0=Math.round(c.s0*100);
+  const card=(i,inc,s,p)=>`<div class="w${i}"><h3>${esc(S.names[i])}</h3><dl><dt>Andel af indkomst</dt><dd>${Math.round(s*100)} %</dd><dt>Betaler til fælles</dt><dd>${kr(p)}</dd><dt class="mut">Tilbage til sig selv</dt><dd class="big">${kr(inc-p)}</dd></dl></div>`;
+  $('esum').innerHTML=`<div class="split"><div style="width:${p0}%;background:var(--p0)">${p0} %</div><div style="width:${100-p0}%;background:var(--p1);justify-content:flex-end">${100-p0} %</div></div><div class="sum">${card(0,c.i0,c.s0,c.p0)}${card(1,c.i1,c.s1,c.p1)}</div>`;
+  $('extot').textContent=kr(c.ex);
+}
+const num=v=>{const n=parseFloat(String(v).replace(/\./g,'').replace(',','.').replace(/[^\d.-]/g,''));return isFinite(n)?n:0};
+function saveM(k,m){S.months[k]=m;persist()}
+
+/* history */
+function rHist(){
+  $('th0').textContent=S.names[0];$('th1').textContent=S.names[1];
+  const ks=Object.keys(S.months).filter(k=>calc(S.months[k]).tot>0).sort();
+  if(!ks.length){$('hhead').textContent='Historik';$('hsub').textContent='Når I har skrevet jeres løn ind under Økonomi, vises udviklingen her.';$('htb').innerHTML='';$('hchart').innerHTML='';return}
+  const L=calc(S.months[ks.at(-1)]),P=ks.length>1?calc(S.months[ks.at(-2)]):null;
+  $('hhead').textContent=`${kr(L.tot)} udbetalt i ${mlabel(ks.at(-1))}`;
+  $('hsub').textContent=P?`${L.tot>=P.tot?'+':''}${kr(L.tot-P.tot)} (${L.tot>=P.tot?'+':''}${Math.round((L.tot-P.tot)/P.tot*1000)/10} %) i forhold til måneden før.`:'Første registrerede måned.';
+  $('htb').innerHTML=ks.slice().reverse().map(k=>{const c=calc(S.months[k]);return `<tr><td>${esc(mlabel(k))}</td><td>${kr(c.i0)}</td><td>${kr(c.i1)}</td><td><b>${kr(c.tot)}</b></td><td>${Math.round(c.s0*100)}/${100-Math.round(c.s0*100)}</td><td>${kr(c.ex)}</td></tr>`}).join('');
+  drawChart();
+}
+function drawChart(){
+  const svg=$('hchart'),W=svg.clientWidth||600,H=260,ks=Object.keys(S.months).filter(k=>calc(S.months[k]).tot>0).sort();
+  if(!ks.length||view!=='historik')return;
+  const pl=8,pr=8,pt=26,pb=28,ser=[0,1].map(i=>ks.map(k=>calc(S.months[k])['i'+i]));
+  const mx=Math.max(...ser.flat(),1)*1.15,x=i=>ks.length<2?W/2:pl+i*(W-pl-pr)/(ks.length-1),y=v=>pt+(H-pt-pb)*(1-v/mx);
+  const step=Math.max(1,Math.ceil(ks.length/Math.floor(W/70)));
+  let g=[0,.5,1].map(f=>`<line x1="0" x2="${W}" y1="${y(mx/1.15*f)}" y2="${y(mx/1.15*f)}" stroke="var(--line)"/>`).join('');
+  g+=ks.map((k,i)=>i%step&&i!==ks.length-1?'':`<text x="${x(i)}" y="${H-8}" text-anchor="${i===0&&ks.length>1?'start':i===ks.length-1&&ks.length>1?'end':'middle'}">${esc(mshort(k))}</text>`).join('');
+  ser.forEach((s,i)=>{const col=`var(--p${i})`;g+=`<polyline fill="none" stroke="${col}" stroke-width="3" stroke-linejoin="round" points="${s.map((v,j)=>x(j)+','+y(v)).join(' ')}"/>`+s.map((v,j)=>`<circle cx="${x(j)}" cy="${y(v)}" r="4" fill="${col}"/>`).join('');
+    const lv=s.at(-1);g+=`<text x="${x(s.length-1)}" y="${y(lv)-10}" text-anchor="${ks.length>1?'end':'middle'}" style="fill:${col};font-weight:700">${esc(S.names[i])} ${esc(kr(lv))}</text>`});
+  svg.setAttribute('viewBox',`0 0 ${W} ${H}`);svg.innerHTML=g;
+}
+const ro=new ResizeObserver(()=>drawChart());ro.observe($('hchart'));
+
+/* render */
+const R={overblik:rOverblik,todo:rTodo,rengoring:rChores,okonomi:rEcon,historik:rHist};
+function econBusy(){const a=document.activeElement;return view==='okonomi'&&a&&$('econ').contains(a)&&a.tagName==='INPUT'}
+let pend=false;
+function render(){
+  document.querySelectorAll('#tabs button').forEach(b=>b.dataset.v===view?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));
+  for(const k in R)$('v-'+k).hidden=k!==view;
+  names();
+  if(econBusy()){pend=true;if(view==='okonomi')rSum();return}
+  R[view]();
+}
+$('econ').addEventListener('focusout',e=>{if(pend&&!$('econ').contains(e.relatedTarget)){pend=false;setTimeout(render,0)}});
+function names(){
+  $('hn0').textContent=S.names[0];$('hn1').textContent=S.names[1];
+  document.querySelectorAll('.o0').forEach(o=>o.textContent=S.names[0]);document.querySelectorAll('.o1').forEach(o=>o.textContent=S.names[1]);
+  for(const i of[0,1])if(document.activeElement!==$('n'+i))$('n'+i).value=S.names[i];
+}
+function go(v){if(!R[v])v='overblik';view=v;if(location.hash.slice(1)!==v)history.replaceState(null,'','#'+v);render();scrollTo({top:0})}
+addEventListener('hashchange',()=>go(location.hash.slice(1)));
+
+$('ch-e').innerHTML=FREQ.map(f=>`<option value="${f[0]}"${f[0]===7?' selected':''}>${f[1]}</option>`).join('');
+$('ch-s').value=today();
+
+/* actions */
+const fail=e=>{$('sync').textContent='Kunne ikke gemme – prøv igen ('+(e?.message||e)+')'};
+const put=()=>persist();
+const del=()=>persist();
+
+document.addEventListener('click',e=>{
+  const b=e.target.closest('button');
+  if(!b){const c=e.target.closest('[data-cpick]');if(c){csel=c.dataset.cpick;rChores()}return}
+  if(b.classList.contains('pill'))csel=b.dataset.d;
+  if(b.dataset.v)return go(b.dataset.v);
+  if(b.dataset.cmode){cmode=b.dataset.cmode;try{localStorage.setItem('hh-cmode',cmode)}catch(_){}if(cmode==='maaned')cmo=new Date(pd(csel).getFullYear(),pd(csel).getMonth(),1);return rChores()}
+  if(b.dataset.mode){mode=b.dataset.mode;try{localStorage.setItem('hh-mode',mode)}catch(_){}return rOverblik()}
+  const a=b.dataset.act;if(!a)return;
+  if(a==='tog'){
+    const id=b.dataset.id,d=b.dataset.d;
+    if(b.dataset.k==='todo'){const t=S.todos[id];if(!t)return;const n={...t,done:!t.done};S.todos[id]=n;put('todos/'+id,n)}
+    else{const c=S.chores[id];if(!c)return;let dn=[...(c.done||[])];dn=dn.includes(d)?dn.filter(x=>x!==d):[...dn,d].sort().slice(-150);const n={...c,done:dn};S.chores[id]=n;put('chores/'+id,n)}
+    return render();
+  }
+  if(a==='prev'||a==='next'){const s=a==='prev'?-1:1;if(mode==='uge')wk=addD(wk,7*s);else mo=new Date(mo.getFullYear(),mo.getMonth()+s,1);return rOverblik()}
+  if(a==='now'){wk=monday(new Date());mo=new Date(new Date().getFullYear(),new Date().getMonth(),1);sel=today();return rOverblik()}
+  if(a==='pick'){sel=b.dataset.d;return rOverblik()}
+  if(a==='deltodo'){delete S.todos[b.dataset.id];del('todos/'+b.dataset.id);return render()}
+  if(a==='clrdone'){for(const t of Object.values(S.todos))if(t.done){delete S.todos[t.id];del('todos/'+t.id)}return render()}
+  if(a==='delchore'){const c=S.chores[b.dataset.id];if(c&&!b.dataset.sure){b.dataset.sure=1;b.textContent='Slet?';b.style.width='auto';b.style.color='var(--p1)';return}delete S.chores[b.dataset.id];del('chores/'+b.dataset.id);return render()}
+  if(a==='cprev'||a==='cnext'){const s=a==='cprev'?-1:1;if(cmode==='maaned')cmo=new Date(cmo.getFullYear(),cmo.getMonth()+s,1);else{csel=ds(addD(pd(csel),cmode==='uge'?7*s:s));cmo=new Date(pd(csel).getFullYear(),pd(csel).getMonth(),1)}return rChores()}
+  if(a==='cnow'){cmo=new Date(new Date().getFullYear(),new Date().getMonth(),1);csel=today();return rChores()}
+  if(a==='eprev'||a==='enext'){em=shift(em,a==='eprev'?-1:1);return rEcon()}
+  if(a==='addexp'){const n=$('ex-n').value.trim(),v=num($('ex-a').value);if(!n&&!v)return $('ex-n').focus();const m=structuredClone(getM(em));m.exp=[...(m.exp||[]),{n:n||'Udgift',a:v}];saveM(em,m);rEcon();$('ex-n').focus();return}
+  if(a==='delexp'){const m=structuredClone(getM(em));m.exp.splice(+b.dataset.i,1);saveM(em,m);return rEcon()}
+  if(a==='copyexp'){const m=structuredClone(getM(em));m.exp=structuredClone(S.months[shift(em,-1)].exp);if(!m.inc[0]&&!m.inc[1])m.inc=[...S.months[shift(em,-1)].inc];saveM(em,m);return rEcon()}
+});
+$('econ').addEventListener('change',e=>{
+  const t=e.target,f=t.dataset.e;if(!f)return;
+  const m=structuredClone(getM(em));m.exp=m.exp||[];
+  if(f==='i0'||f==='i1')m.inc[+f[1]]=num(t.value);
+  else if(f==='n')m.exp[+t.dataset.i].n=t.value.trim();
+  else if(f==='a')m.exp[+t.dataset.i].a=num(t.value);
+  saveM(em,m);rSum();
+});
+$('econ').addEventListener('input',e=>{if(e.target.dataset.e){const m=structuredClone(getM(em));const t=e.target,f=t.dataset.e;m.exp=m.exp||[];if(f==='i0'||f==='i1')m.inc[+f[1]]=num(t.value);else if(f==='a')m.exp[+t.dataset.i].a=num(t.value);S.months[em]=m;rSum()}});
+$('econ').addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.target.id==='ex-n'||e.target.id==='ex-a')){e.preventDefault();document.querySelector('[data-act=addexp]').click()}});
+
+$('tf').addEventListener('submit',e=>{e.preventDefault();const t=$('todo-t').value.trim();if(!t)return;const id=uid(),o={id,title:t,date:$('todo-d').value||'',who:$('todo-w').value,done:false,created:Date.now()};S.todos[id]=o;put('todos/'+id,o);$('tf').reset();render();$('todo-t').focus()});
+$('cf').addEventListener('submit',e=>{e.preventDefault();const t=$('ch-t').value.trim();if(!t)return;const id=uid(),o={id,title:t,every:+$('ch-e').value,who:$('ch-w').value,start:$('ch-s').value||today(),done:[]};S.chores[id]=o;put('chores/'+id,o);$('cf').reset();$('ch-e').value='7';$('ch-s').value=today();render()});
+for(const i of[0,1])$('n'+i).addEventListener('change',()=>{const v=$('n'+i).value.trim();if(!v)return;S.names[i]=v;put('meta/settings',{names:[...S.names]});render()});
+
+/* data: gemmes i opgaver.md i HSSG4-data, i en skjult blok nederst i filen */
+const REPO_API='https://api.github.com/repos/flaskepost55/HSSG4-data/contents/opgaver.md';
+const TOKEN_KEY='todo_github_token';
+const token=()=>{try{return localStorage.getItem(TOKEN_KEY)||''}catch(e){return ''}};
+const b64d=b=>{const bin=atob(b.replace(/\n/g,''));return new TextDecoder().decode(Uint8Array.from(bin,c=>c.charCodeAt(0)))};
+const b64e=s=>{let bin='';new TextEncoder().encode(s).forEach(x=>bin+=String.fromCharCode(x));return btoa(bin)};
+const gh=(url,o={})=>fetch(url,{cache:'no-store',...o,headers:{Accept:'application/vnd.github+json',Authorization:'Bearer '+token(),'X-GitHub-Api-Version':'2022-11-28',...(o.headers||{})}});
+const BLOCK_RE=/<!-- husholdning-data\n[\s\S]*?\n-->/;
+let fileSha=null,saving=false,again=false,lastKey=null;
+const setSync=m=>{$('sync').textContent=m};
+async function readFile(){
+  const r=await gh(REPO_API);
+  if(r.status===404){fileSha=null;return{text:''}}
+  if(!r.ok)throw new Error('Hentning fejlede ('+r.status+')');
+  const j=await r.json();fileSha=j.sha;return{text:b64d(j.content||'')};
+}
+function readBlock(text){
+  const m=text.match(/<!-- husholdning-data\n([\s\S]*?)\n-->/);
+  if(!m)return null;
+  try{return JSON.parse(m[1])}catch(e){return null}
+}
+function writeBlock(text,data){
+  const json=JSON.stringify(data).replace(/-->/g,'--\\u003e');
+  const block='<!-- husholdning-data\n'+json+'\n-->';
+  return BLOCK_RE.test(text)?text.replace(BLOCK_RE,()=>block):text.replace(/\s*$/,'')+'\n\n'+block+'\n';
+}
+async function putFile(text,msg){
+  const body={message:msg,content:b64e(text),...(fileSha?{sha:fileSha}:{})};
+  const r=await gh(REPO_API,{method:'PUT',body:JSON.stringify(body),headers:{'Content-Type':'application/json'}});
+  if(r.status===409||r.status===422)return false;
+  if(!r.ok)throw new Error('Gemning fejlede ('+r.status+')');
+  const j=await r.json();fileSha=j.content.sha;return true;
+}
+const snapshotData=()=>({names:S.names,todos:S.todos,chores:S.chores,months:S.months});
+async function persist(){
+  if(!token()){setSync('Indsæt dit token på opgavesiden under "Forbindelse til data"');return}
+  if(saving){again=true;return}
+  saving=true;setSync('Gemmer…');
+  let ok=false;
+  try{
+    for(let a=0;a<3&&!ok;a++){
+      const f=await readFile();
+      ok=await putFile(writeBlock(f.text,snapshotData()),'Opdater husholdning');
+    }
+    if(ok){lastKey=JSON.stringify(snapshotData());setSync('Gemmes og deles automatisk')}
+    else setSync('Kunne ikke gemme, fordi filen blev ændret samtidig. Prøv igen.');
+  }catch(e){fail(e)}
+  saving=false;
+  if(again){again=false;persist()}
+}
+// Henter nyt fra opgaver.md, men kun hvis vi ikke selv er ved at gemme.
+async function pull(){
+  if(!token()||saving)return;
+  try{
+    const f=await readFile();
+    const d=readBlock(f.text);
+    if(!d)return;
+    const key=JSON.stringify(d);
+    if(key===lastKey)return;
+    lastKey=key;
+    S={names:Array.isArray(d.names)&&d.names.length===2?d.names:S.names,todos:d.todos||{},chores:d.chores||{},months:d.months||{}};
+    render();
+    setSync('Gemmes og deles automatisk');
+  }catch(e){setSync('Kunne ikke hente: '+(e?.message||e))}
+}
+
+go(location.hash.slice(1)||'overblik');
+setSync(token()?'Klar':'Indsæt dit token på opgavesiden under "Forbindelse til data"');
+pull();
+setInterval(()=>{if(!document.hidden)pull()},10000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)pull()});
+addEventListener('focus',()=>pull());
+}
+</script>
+</body>
+</html>

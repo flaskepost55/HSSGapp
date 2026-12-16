@@ -29,7 +29,10 @@ export function isoWeek(d) {
 // Læser teksten. Ukendte linjer ignoreres, så små manuelle ændringer i filen
 // ikke vælter siden.
 export function parse(text) {
-  const lines = String(text || "").replace(/\r/g, "").split("\n");
+  const raw = String(text || "");
+  const hidden = raw.match(/<!-- husholdning-data\n[\s\S]*?\n-->/);
+  const extra = hidden ? hidden[0] : "";
+  const lines = raw.replace(/\r/g, "").split("\n");
   let title = null;
   const sections = [];
   const shop = [];
@@ -56,7 +59,7 @@ export function parse(text) {
       cur.items.push({ text: f ? f[1] : text, done, rec: !!f });
     }
   }
-  return { title: title || DEFAULT_TITLE, sections, shop };
+  return { title: title || DEFAULT_TITLE, sections, shop, extra };
 }
 
 function line(it, prefix = "") {
@@ -64,7 +67,7 @@ function line(it, prefix = "") {
 }
 
 // Skriver filen. Uger sorteres, og indkøbslisten står sidst.
-export function serialize({ title, sections, shop = [] }) {
+export function serialize({ title, sections, shop = [], extra = "" }) {
   const out = ["# " + (String(title || "").trim() || DEFAULT_TITLE), ""];
   for (const s of [...sections].sort((a, b) => a.week.localeCompare(b.week))) {
     out.push("## " + s.week);
@@ -76,5 +79,6 @@ export function serialize({ title, sections, shop = [] }) {
     for (const it of shop) out.push(line(it));
     out.push("");
   }
+  if (extra) out.push(extra, "");
   return out.join("\n");
 }

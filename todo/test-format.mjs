@@ -112,6 +112,16 @@ test("tom indkøbsliste skrives ikke", () => {
   assert.ok(!serialize({ title: "T", sections: [], shop: [] }).includes("## " + "Indkøb"));
 });
 
+test("skjult husholdnings-blok bevares ved gem", () => {
+  const block = '<!-- husholdning-data\n{"names":["A","B"]}\n-->';
+  const p = parse("# T\n## 2026-W10\n- [ ] Gør rent\n\n" + block + "\n");
+  assert.equal(p.extra, block);
+  const out = serialize(p);
+  assert.ok(out.includes(block));
+  assert.equal(parse(out).extra, block);
+  assert.deepEqual(parse(out).sections[0].items, [{ text: "Gør rent", done: false, rec: false }]);
+});
+
 let failed = 0;
 for (const [name, fn] of tests) {
   try { fn(); console.log("PASS  " + name); }
